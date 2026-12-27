@@ -1,4 +1,4 @@
-# A harmonized global archive of daily meteorological station observations for hydroclimatic research
+# GSOD-Hydro: A harmonized global archive of daily meteorological station observations for hydroclimatic research
 **GSOD-Hydro** organizes daily observations from NOAA’s [Global Surface Summary of the Day (GSOD)](https://www.ncei.noaa.gov/data/global-summary-of-the-day/access/) by meteorological variable. Each file uses the same calendar and station identifiers, so observations can be paired across variables without joining thousands of station files.
 
 **74 years** · **27,029 dates** · **25,854 unique station identifiers** · **13 variables** · **9 companion attributes**
