@@ -17,6 +17,7 @@ function info = processGSOD(basePathIn,startYear,endYear,basePathOut,variables,d
 % Empty attribute paths indicate fields without a NOAA attribute column.
 % L.nRecords(year,station) counts CSV rows. L.nValid(station,variable)
 % counts valid days. Use L.spec for the output order, units and conversions.
+% For STP, zero counts mask pressure and 0xx.x with positive count gains 1000 hPa.
 % Counts are uint8 (255 = missing, 0 is retained). Flags use ASCII bytes:
 % 0 = reported blank, 42 = '*', 65:73 = A:I, 255 = missing. FRSHTT is a
 % six-digit decimal indicator code; use sprintf('%06d',value) for valid rows.
@@ -235,7 +236,7 @@ function [rows,x,a,loc] = readStation(path,id,yr,map,spec)
 % %q reads both quoted and unquoted fields, including names with commas.
 fid = fopen(path,'rt');
 if fid < 0, error('Cannot open file.'); end
-closer = onCleanup(@() fclose(fid)); %#ok<NASGU>
+closer = onCleanup(@() fclose(fid)); 
 header = fgetl(fid);
 if ~ischar(header), error('CSV file has no header.'); end
 header = regexprep(header,'^[^A-Za-z"]*','');
@@ -270,6 +271,20 @@ for v = 1:nV
     % Check sentinels BEFORE converting units or casting to single.
     z(z == -9999 | z == spec(v).sentinel) = NaN;
     if strcmp(key,'MXSPD'), z(z == 999) = NaN; end
+    if strcmp(key,'STP')
+        % NCEI GSOD CSV may drop the thousands digit, e.g. 015.4.
+        % See https://github.com/ropensci/GSODR/issues/117
+        % Use text, not a blanket test on low numeric pressures.
+        stpText = strtrim(raw{idx(5+v)});
+        stpCount = parseNumbers(strtrim(raw{idx(5+nV+j+1)}),'STP_ATTRIBUTES');
+        z(stpCount == 0) = NaN; % 999.9 can also be a genuine observation.
+        truncated = ~cellfun('isempty',regexp(stpText,'^0[0-9]{2}[.][0-9]$','once'));
+        restore = truncated & isfinite(z) & stpCount > 0;
+        z(restore) = z(restore) + 1000;
+        if any(isfinite(z) & (z < 100 | (z == 999.9 & ~(stpCount > 0))))
+            error('Ambiguous STP value or missing observation count. Inspect source CSV.');
+        end
+    end
     if strcmp(key,'FRSHTT')
         valid = z(~isnan(z));
         if any(valid < 0 | valid > 111111 | valid ~= fix(valid))
